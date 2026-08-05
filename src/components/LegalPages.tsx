@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 
 type View = 'home' | 'portfolio' | 'services' | 'booking' | 'about' | 'contact' | 'portal' | 'admin' | 'login' | 'settings' | 'terms' | 'privacy' | 'cancellation';
 
-function LegalPageWrapper({ title, children, setView }: { title: string; children: React.ReactNode; setView: (v: View) => void }) {
+function LegalPageWrapper({ title, children, setView, lastUpdated = 'March 1, 2026' }: { title: string; children: React.ReactNode; setView: (v: View) => void; lastUpdated?: string }) {
   return (
     <section className="min-h-screen bg-background text-foreground py-24 px-4">
       <div className="max-w-3xl mx-auto">
@@ -14,7 +14,7 @@ function LegalPageWrapper({ title, children, setView }: { title: string; childre
           Back to Home
         </button>
         <h1 className="text-4xl font-bold mb-2 text-[#cbb26a]">{title}</h1>
-        <p className="text-sm text-muted-foreground mb-10">Last updated: March 1, 2026</p>
+        <p className="text-sm text-muted-foreground mb-10">Last updated: {lastUpdated}</p>
         <div className="prose prose-invert prose-sm max-w-none space-y-6 text-gray-300 leading-relaxed">
           {children}
         </div>
@@ -25,7 +25,7 @@ function LegalPageWrapper({ title, children, setView }: { title: string; childre
 
 export function TermsOfServicePage({ setView }: { setView: (v: View) => void }) {
   return (
-    <LegalPageWrapper title="Terms of Service" setView={setView}>
+    <LegalPageWrapper title="Terms of Service" setView={setView} lastUpdated="July 19, 2026">
       <div>
         <h2 className="text-xl font-semibold text-white mb-3">1. Agreement to Terms</h2>
         <p>By accessing or using the services provided by Thomas Samuel Media ("Company," "we," "us," or "our"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our services.</p>
@@ -67,7 +67,18 @@ export function TermsOfServicePage({ setView }: { setView: (v: View) => void }) 
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">9. Contact</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">9. SMS/Text Messaging Terms</h2>
+        <p>By providing your mobile phone number to Thomas Samuel Media and opting in, you consent to receive SMS text messages from us related to your bookings and, where you have separately opted in, occasional promotional messages. Consent to receive marketing text messages is not a condition of purchasing any goods or services.</p>
+        <p className="mt-3"><strong className="text-white">Program description:</strong> Messages may include appointment confirmations and reminders, scheduling updates, media delivery notifications, booking and account-related notices, and, where you have opted in, promotional offers and updates.</p>
+        <p className="mt-3"><strong className="text-white">Message frequency:</strong> Message frequency varies.</p>
+        <p className="mt-3"><strong className="text-white">Cost:</strong> Message and data rates may apply. Your mobile carrier's standard message and data rates apply to all SMS and MMS messages.</p>
+        <p className="mt-3"><strong className="text-white">Opt out:</strong> You can cancel the SMS service at any time by replying <strong className="text-white">STOP</strong> to any message. After you send <strong className="text-white">STOP</strong>, we will send a one-time confirmation message, and you will no longer receive SMS messages from us. To rejoin, sign up again as you did initially.</p>
+        <p className="mt-3"><strong className="text-white">Help:</strong> For help or more information, reply <strong className="text-white">HELP</strong> to any message or email us at <a href="mailto:Thomassamuelmedia@gmail.com" className="text-[#cbb26a] hover:underline">Thomassamuelmedia@gmail.com</a>.</p>
+        <p className="mt-3">Carriers are not liable for delayed or undelivered messages. Mobile opt-in data and consent are never shared with, sold to, or rented to any third parties or affiliates.</p>
+      </div>
+
+      <div>
+        <h2 className="text-xl font-semibold text-white mb-3">10. Contact</h2>
         <p>If you have questions about these Terms of Service, please contact us at <a href="mailto:Thomassamuelmedia@gmail.com" className="text-[#cbb26a] hover:underline">Thomassamuelmedia@gmail.com</a>.</p>
       </div>
     </LegalPageWrapper>
@@ -76,7 +87,7 @@ export function TermsOfServicePage({ setView }: { setView: (v: View) => void }) 
 
 export function PrivacyPolicyPage({ setView }: { setView: (v: View) => void }) {
   return (
-    <LegalPageWrapper title="Privacy Policy" setView={setView}>
+    <LegalPageWrapper title="Privacy Policy" setView={setView} lastUpdated="July 19, 2026">
       <div>
         <h2 className="text-xl font-semibold text-white mb-3">1. Information We Collect</h2>
         <p>We collect information you provide directly to us when booking services, creating an account, or contacting us. This may include your name, email address, phone number, property address, and payment information. We also automatically collect certain technical information when you visit our website, including IP address, browser type, and usage data.</p>
@@ -89,31 +100,38 @@ export function PrivacyPolicyPage({ setView }: { setView: (v: View) => void }) {
 
       <div>
         <h2 className="text-xl font-semibold text-white mb-3">3. Information Sharing</h2>
-        <p>We do not sell, trade, or rent your personal information to third parties. We may share your information with trusted service providers who assist us in operating our business (such as payment processors and email services), but only to the extent necessary to provide our services. We may also disclose information when required by law.</p>
+        <p>We do not sell, trade, or rent your personal information to third parties. We may share your information with trusted service providers who assist us in operating our business (such as payment processors and email services), but only to the extent necessary to provide our services. We may also disclose information when required by law. <strong className="text-white">Text messaging (SMS) opt-in data and consent are never shared with, sold to, or rented to any third parties or affiliates for any purpose, including marketing.</strong></p>
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">4. Data Security</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">4. SMS/Text Messaging &amp; Mobile Opt-In</h2>
+        <p><strong className="text-white">We do not share or sell mobile phone numbers, SMS opt-in data, or consent to any third parties or affiliates. This information is used solely by Thomas Samuel Media to send the messages you have requested.</strong></p>
+        <p className="mt-3">If you opt in to receive text messages, we may send SMS related to appointment confirmations and reminders, media delivery notifications, booking and account updates, and, where you have separately opted in, promotional messages. <strong className="text-white">Message frequency varies. Message and data rates may apply.</strong></p>
+        <p className="mt-3">You can opt out of SMS at any time by replying <strong className="text-white">STOP</strong> to any message; you will receive a one-time confirmation and no further messages. For help or more information, reply <strong className="text-white">HELP</strong> to any message or contact us at <a href="mailto:Thomassamuelmedia@gmail.com" className="text-[#cbb26a] hover:underline">Thomassamuelmedia@gmail.com</a>.</p>
+      </div>
+
+      <div>
+        <h2 className="text-xl font-semibold text-white mb-3">5. Data Security</h2>
         <p>We implement reasonable security measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction. However, no method of transmission over the Internet or electronic storage is 100% secure, and we cannot guarantee absolute security.</p>
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">5. Cookies & Tracking</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">6. Cookies & Tracking</h2>
         <p>Our website uses cookies and similar technologies to enhance your browsing experience, analyze site traffic, and understand usage patterns. You can control cookie settings through your browser preferences. Disabling cookies may affect certain features of our website.</p>
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">6. Property Media</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">7. Property Media</h2>
         <p>Photos, videos, and other media captured during our services may depict the exterior and interior of client properties. We take care to ensure that personal belongings and identifying information visible in media are handled with discretion. Clients are encouraged to secure personal items before scheduled shoots.</p>
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">7. Your Rights</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">8. Your Rights</h2>
         <p>You have the right to access, correct, or delete your personal information. You may also request a copy of the data we hold about you. To exercise these rights, please contact us at <a href="mailto:Thomassamuelmedia@gmail.com" className="text-[#cbb26a] hover:underline">Thomassamuelmedia@gmail.com</a>.</p>
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold text-white mb-3">8. Changes to This Policy</h2>
+        <h2 className="text-xl font-semibold text-white mb-3">9. Changes to This Policy</h2>
         <p>We may update this Privacy Policy from time to time. Any changes will be posted on this page with an updated revision date. We encourage you to review this policy periodically.</p>
       </div>
     </LegalPageWrapper>
