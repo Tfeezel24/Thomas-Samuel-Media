@@ -27,11 +27,12 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
     GripVertical, Loader2, CheckCircle, ChevronDown, ChevronUp,
-    Video, Image as ImageIcon, Trash2,
+    Video, Image as ImageIcon, Trash2, ArrowLeft, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { portfolioService } from '@/lib/firebaseService';
+import { portfolioService, storageService } from '@/lib/firebaseService';
+import { useStore } from '@/hooks/useStore';
 import type { PortfolioItem } from '@/types';
 
 // ─── Confirm Dialog ────────────────────────────────────────────────────────────
@@ -481,6 +482,132 @@ export function PortfolioReorderTab({
                             />
                         );
                     })
+                )}
+            </div>
+        </>
+    );
+}
+
+// ─── Single-category manager (Admin → Portfolio → click a category) ───────────
+// Reorder, add and delete the photos (and videos) of one category.
+// The order shown here is the order on the public site (sortOrder within category).
+const nextSortOrder = (list: PortfolioItem[]) =>
+    list.reduce((max, i) => Math.max(max, i.sortOrder ?? 0), -1) + 1;
+
+export function PortfolioCategoryManager({
+    category,
+    items,
+    onBack,
+    onCreate,
+    onDelete,
+    onAddVideo,
+}: {
+    category: string;
+    items: PortfolioItem[];
+    onBack: () => void;
+    onCreate: (item: Omit<PortfolioItem, 'id'>) => Promise<void>;
+    onDelete: (id: string) => Promise<void>;
+    onAddVideo: (sortOrder: number) => void;
+}) {
+    const [uploadMsg, setUploadMsg] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [pendingDelete, setPendingDelete] = useState<PortfolioItem | null>(null);
+    const fileRef = useRef<HTMLInputElement>(null);
+
+    const catItems = items
+        .filter(i => i.category === category)
+        .sort((a, b) => (a.sortOrder ?? 999999) - (b.sortOrder ?? 999999));
+    const photos = catItems.filter(i => !i.videoUrl);
+    const videos = catItems.filter(i => !!i.videoUrl);
+    const label = category.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+    // Update the shared store first so every admin view shows the new order, then persist.
+    const handleReorder = async (ordered: PortfolioItem[]) => {
+        const order = new Map(ordered.map((item, idx) => [item.id, idx]));
+        useStore.setState(s => ({
+            portfolioItems: s.portfolioItems.map(p => (order.has(p.id) ? { ...p, sortOrder: order.get(p.id) } : p)),
+        }));
+        setSaving(true);
+        try {
+            await portfolioService.batchUpdateSortOrder(ordered.map((item, idx) => ({ id: item.id, sortOrder: idx })));
+        } catch (err) {
+            console.error(err);
+            alert('Could not save the new order. Please refresh the page and try again.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleAddPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = ''; // allow picking the same file again
+        if (!files.length) return;
+        let sortOrder = nextSortOrder(photos); // new photos go to the end
+        const failed: string[] = [];
+        for (const [i, file] of files.entries()) {
+            setUploadMsg(`Uploading ${i + 1} of ${files.length}…`);
+            try {
+                const url = await storageService.uploadFile(file, 'portfolio/images');
+                await onCreate({
+                    title: '', category, type: 'photo', image: url, videoUrl: '', thumbnail: '',
+                    description: '', client: '', featured: false, sortOrder: sortOrder++, date: new Date(),
+                });
+            } catch (err) {
+                console.error(err);
+                failed.push(file.name);
+            }
+        }
+        setUploadMsg('');
+        if (failed.length) alert(`These photos did not upload: ${failed.join(', ')}`);
+    };
+
+    const handleDeleteConfirm = async () => {
+        if (!pendingDelete) return;
+        const id = pendingDelete.id;
+        setPendingDelete(null);
+        await onDelete(id);
+    };
+
+    return (
+        <>
+            <ConfirmDialog
+                open={!!pendingDelete}
+                title="Delete from portfolio"
+                message={`Remove this ${pendingDelete?.videoUrl ? 'video' : 'photo'} from ${label}? It will be gone from your website. This cannot be undone.`}
+                onConfirm={handleDeleteConfirm}
+                onCancel={() => setPendingDelete(null)}
+            />
+
+            <div className="space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <Button variant="ghost" size="sm" onClick={onBack}>
+                            <ArrowLeft className="w-4 h-4 mr-1" />All categories
+                        </Button>
+                        <h2 className="text-xl font-bold">{label}</h2>
+                        {saving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {uploadMsg && (
+                            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                                <Loader2 className="w-4 h-4 animate-spin" />{uploadMsg}
+                            </span>
+                        )}
+                        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={handleAddPhotos} />
+                        <Button onClick={() => fileRef.current?.click()} disabled={!!uploadMsg} className="btn-gold text-white">
+                            <Plus className="w-4 h-4 mr-1" />Add Photos
+                        </Button>
+                        <Button variant="outline" onClick={() => onAddVideo(nextSortOrder(videos))} disabled={!!uploadMsg}>
+                            <Video className="w-4 h-4 mr-1" />Add Video
+                        </Button>
+                    </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                    Drag a photo by its handle (top left) to move it. This order is the order on your website. New photos go to the end.
+                </p>
+                <CategorySection label="Photos" items={photos} onReorder={handleReorder} onDelete={setPendingDelete} />
+                {videos.length > 0 && (
+                    <CategorySection label="Videos" items={videos} onReorder={handleReorder} onDelete={setPendingDelete} />
                 )}
             </div>
         </>

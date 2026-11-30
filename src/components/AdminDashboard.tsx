@@ -3,7 +3,7 @@ import {
     Calendar, Shield, Plus, Database, Edit, BarChart3, Users, User,
     Star, Trash2, Check,
     X, Video, Image as ImageIcon, Package, Mail, MailOpen,
-    Play, TrendingUp, AlertCircle, Loader2, CreditCard, GripVertical
+    Play, TrendingUp, AlertCircle, Loader2, CreditCard, GripVertical, ChevronRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -23,7 +23,7 @@ import type {
 import { ProjectsTab, InvoicesTab } from '@/components/AdminProjectTabs';
 import { TransactionsTab } from '@/components/AdminTransactionsTab';
 import { AdminManagementTab } from '@/components/AdminManagementTab';
-import { PortfolioReorderTab } from '@/components/PortfolioReorderTab';
+import { PortfolioReorderTab, PortfolioCategoryManager } from '@/components/PortfolioReorderTab';
 
 type View = 'home' | 'portfolio' | 'services' | 'booking' | 'about' | 'contact' | 'portal' | 'admin' | 'login';
 
@@ -434,7 +434,8 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
 }) {
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState<PortfolioItem | null>(null);
-    const [activeTab, setActiveTab] = useState<'items' | 'categories'>('items');
+    const [activeTab, setActiveTab] = useState<'items' | 'categories'>('categories');
+    const [openCategory, setOpenCategory] = useState<string | null>(null);
     const [newCategoryName, setNewCategoryName] = useState('');
     const [isAddingCategory, setIsAddingCategory] = useState(false);
     const savedScrollY = useRef(0);
@@ -491,7 +492,7 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
         }
     };
 
-    const openCreate = () => { savedScrollY.current = window.scrollY; setForm({ ...emptyForm, category: categories[0] || '' }); setEditItem(null); setShowForm(true); };
+    const openCreate = (preset: Partial<typeof emptyForm> = {}) => { savedScrollY.current = window.scrollY; setForm({ ...emptyForm, category: categories[0] || '', ...preset }); setEditItem(null); setShowForm(true); };
     const openEdit = (item: PortfolioItem) => {
         savedScrollY.current = window.scrollY;
         setForm({ title: item.title || '', category: item.category, type: item.type || (item.videoUrl ? 'video' : 'photo'), image: item.image, videoUrl: item.videoUrl || '', thumbnail: item.thumbnail, description: item.description, client: item.client || '', featured: item.featured, sortOrder: item.sortOrder || 0 });
@@ -578,7 +579,7 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                             size="sm"
                             onClick={() => setActiveTab('categories')}
                         >Categories ({categories.length})</Button>
-                        {activeTab === 'items' && <Button onClick={openCreate}><Plus className="w-4 h-4 mr-2" />Add Item</Button>}
+                        {activeTab === 'items' && <Button onClick={() => openCreate()}><Plus className="w-4 h-4 mr-2" />Add Item</Button>}
                     </div>
                 </div>
             </CardHeader>
@@ -622,7 +623,18 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                     </div>
                 )}
 
-                {activeTab === 'categories' && (
+                {activeTab === 'categories' && openCategory && (
+                    <PortfolioCategoryManager
+                        category={openCategory}
+                        items={items}
+                        onBack={() => setOpenCategory(null)}
+                        onCreate={onCreate}
+                        onDelete={onDelete}
+                        onAddVideo={sortOrder => openCreate({ category: openCategory, type: 'video', sortOrder })}
+                    />
+                )}
+
+                {activeTab === 'categories' && !openCategory && (
                     <div className="space-y-6">
                         {/* Add new category */}
                         <div className="p-4 border border-[#cbb26a]/30 rounded-lg bg-[#cbb26a]/5">
@@ -650,7 +662,7 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
 
                         {/* Existing categories list */}
                         <div className="space-y-2">
-                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Existing Categories</p>
+                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Existing Categories (click one to add, delete or reorder its photos)</p>
                             {categories.length === 0 && (
                                 <p className="text-center py-8 text-muted-foreground">No categories yet.</p>
                             )}
@@ -662,13 +674,13 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                         key={cat}
                                         className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 border border-border rounded-lg hover:shadow-sm transition-shadow gap-4"
                                     >
-                                        <div className="flex items-center gap-3">
+                                        <button type="button" onClick={() => setOpenCategory(cat)} className="flex items-center gap-3 flex-1 text-left">
                                             <div className={`w-2 h-2 rounded-full flex-shrink-0 ${hasMedia ? 'bg-green-500' : 'bg-gray-300'}`} />
                                             <div>
                                                 <p className="font-medium text-sm">{formatLabel(cat)}</p>
                                                 <p className="text-xs text-muted-foreground font-mono">{cat}</p>
                                             </div>
-                                        </div>
+                                        </button>
                                         <div className="flex flex-wrap items-center gap-3">
                                             <Badge variant={hasMedia ? 'default' : 'secondary'} className="text-xs">
                                                 {count} item{count !== 1 ? 's' : ''}
@@ -676,6 +688,9 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                             {!hasMedia && (
                                                 <span className="text-xs text-amber-600 font-medium">Hidden on site</span>
                                             )}
+                                            <Button variant="outline" size="sm" onClick={() => setOpenCategory(cat)}>
+                                                Open<ChevronRight className="w-4 h-4 ml-1" />
+                                            </Button>
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
