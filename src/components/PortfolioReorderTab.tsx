@@ -367,7 +367,9 @@ export function PortfolioReorderTab({
         (category: string, newItems: PortfolioItem[]) => {
             setSaved(false);
             setLocalItems(prev => {
-                const others = prev.filter(i => i.category !== category);
+                // Replace only the items that were dragged; the same category's other type (videos/photos) stays.
+                const moved = new Set(newItems.map(i => i.id));
+                const others = prev.filter(i => i.category !== category || !moved.has(i.id));
                 const next = [...others, ...newItems];
                 pendingItemsRef.current = next;
                 if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
