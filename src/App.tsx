@@ -880,18 +880,12 @@ function PortfolioSection() {
   const [initialLoading, setInitialLoading] = useState(true);
   const sentinelRef = useRef<HTMLDivElement>(null);
   // Dynamic categories from Firestore (same source as admin dashboard)
-  const { portfolioCategories } = useStore();
+  const { portfolioCategories, portfolioHidden } = useStore();
   // Format slug label: 'real-estate' → 'Real Estate'
   const formatLabel = (slug: string) =>
     slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-  // Categories hidden from the Videos tab (photo-only categories)
-  const VIDEO_HIDDEN_CATS = new Set(['drone', 'portrait', 'food', 'video']);
-  // Categories hidden from the Photos tab (only hide 'video' — social, food, portraits, etc. all show)
-  const PHOTO_HIDDEN_CATS = new Set(['video']);
-  // Use Firestore categories as sub-filter tabs; hide photo-only categories from the video tab
-  const filteredSubCategories = portfolioCategories.filter(c =>
-    mainTab === 'video' ? !VIDEO_HIDDEN_CATS.has(c) : !PHOTO_HIDDEN_CATS.has(c)
-  );
+  // Firestore categories as sub-filter tabs, minus the ones removed from this side in Admin → Portfolio
+  const filteredSubCategories = portfolioCategories.filter(c => !portfolioHidden[mainTab].includes(c));
   // For photo tab: pin real-estate first, portrait second, rest follows Firestore order
   const availableSubCategories = mainTab === 'photo'
     ? [

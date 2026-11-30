@@ -24,6 +24,7 @@ import {
   projectsService,
   portfolioService,
   portfolioCategoriesService,
+  type PortfolioHidden,
   testimonialsService,
   carouselVideosService,
   contactMessagesService,
@@ -64,6 +65,7 @@ interface DataState {
   addOns: AddOn[];
   portfolioItems: PortfolioItem[];
   portfolioCategories: string[];
+  portfolioHidden: PortfolioHidden;
   testimonials: Testimonial[];
   carouselVideos: CarouselVideo[];
   contactMessages: ContactMessage[];
@@ -116,6 +118,7 @@ interface DataState {
   // Portfolio category actions
   adminSetPortfolioCategories: (categories: string[]) => Promise<void>;
   adminDeletePortfolioCategory: (category: string) => Promise<void>;
+  adminSetPortfolioHidden: (hidden: PortfolioHidden) => Promise<void>;
 
   // Testimonial actions
   userSubmitTestimonial: (testimonial: Omit<Testimonial, 'id' | 'createdAt' | 'status'>) => Promise<void>;
@@ -257,6 +260,7 @@ export const useStore = create<AppState>()(
       addOns: [],
       portfolioItems: [],
       portfolioCategories: [],
+      portfolioHidden: { photo: [], video: [] },
       testimonials: [],
       carouselVideos: [],
       contactMessages: [],
@@ -278,12 +282,13 @@ export const useStore = create<AppState>()(
           // Portfolio items are NOT loaded here — they are fetched on-demand
           // by the PortfolioSection component using cursor-based pagination.
           // This keeps the homepage fast.
-          const [svcs, addons, testis, activeVideos, portfolioCats] = await Promise.all([
+          const [svcs, addons, testis, activeVideos, portfolioCats, portfolioHidden] = await Promise.all([
             servicesService.getAll(),
             addOnsService.getAll(),
             testimonialsService.getAll(),
             carouselVideosService.getActive(),
             portfolioCategoriesService.getAll(),
+            portfolioCategoriesService.getHidden(),
           ]);
 
           set({
@@ -292,6 +297,7 @@ export const useStore = create<AppState>()(
             testimonials: testis,
             carouselVideos: activeVideos,
             portfolioCategories: portfolioCats,
+            portfolioHidden,
             dataLoaded: true,
             dataLoading: false,
           });
@@ -328,7 +334,7 @@ export const useStore = create<AppState>()(
       },
 
       loadAdminData: async () => {
-        const serviceNames = ['clients','bookings','invoices','projects','carouselVids','messages','payments','portfolio','portfolioCats'];
+        const serviceNames = ['clients','bookings','invoices','projects','carouselVids','messages','payments','portfolio','portfolioCats','portfolioHidden'];
         const results = await Promise.allSettled([
           clientsService.getAll(),
           bookingsService.getAll(),
@@ -339,6 +345,7 @@ export const useStore = create<AppState>()(
           paymentsService.getAll(),
           portfolioService.getAll(),
           portfolioCategoriesService.getAll(),
+          portfolioCategoriesService.getHidden(),
         ]);
         // Log any individual failures without blocking the rest
         results.forEach((r, i) => {
@@ -358,6 +365,7 @@ export const useStore = create<AppState>()(
           allPayments:       val(6, []),
           portfolioItems:    val(7, []),
           portfolioCategories: val(8, []),
+          ...(results[9].status === 'fulfilled' ? { portfolioHidden: val(9, null) } : {}),
         });
       },
 
@@ -649,6 +657,17 @@ export const useStore = create<AppState>()(
         }
       },
 
+      adminSetPortfolioHidden: async (hidden) => {
+        try {
+          await portfolioCategoriesService.saveHidden(hidden);
+          set({ portfolioHidden: hidden });
+          get().showToast('Portfolio categories updated', 'success');
+        } catch (error) {
+          console.error('Save hidden categories failed:', error);
+          get().showToast('Failed to update categories', 'error');
+        }
+      },
+
       // ─── Testimonial Actions ─────────────────────────────────────
       userSubmitTestimonial: async (testimonial) => {
         try {
@@ -826,6 +845,7 @@ export const useAdmin = () => {
     testimonials,
     portfolioItems,
     portfolioCategories,
+    portfolioHidden,
     carouselVideos,
     contactMessages,
     updateBookingStatus,
@@ -844,6 +864,7 @@ export const useAdmin = () => {
     adminDeletePortfolioItem,
     adminSetPortfolioCategories,
     adminDeletePortfolioCategory,
+    adminSetPortfolioHidden,
     adminCreateCarouselVideo,
     adminUpdateCarouselVideo,
     adminDeleteCarouselVideo,
@@ -874,6 +895,7 @@ export const useAdmin = () => {
     testimonials,
     portfolioItems,
     portfolioCategories,
+    portfolioHidden,
     carouselVideos,
     contactMessages,
     updateBookingStatus,
@@ -892,6 +914,7 @@ export const useAdmin = () => {
     adminDeletePortfolioItem,
     adminSetPortfolioCategories,
     adminDeletePortfolioCategory,
+    adminSetPortfolioHidden,
     adminCreateCarouselVideo,
     adminUpdateCarouselVideo,
     adminDeleteCarouselVideo,

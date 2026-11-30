@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth, useAdmin } from '@/hooks/useStore';
-import { storageService } from '@/lib/firebaseService';
+import { storageService, type PortfolioHidden } from '@/lib/firebaseService';
 import { compressVideo, type CompressionProgress } from '@/lib/videoCompressor';
 import { formatPrice, formatDate } from '@/data/mockData';
 import type {
@@ -49,11 +49,11 @@ export function AdminDashboard({ setView }: { setView: (v: View) => void }) {
     const { user } = useAuth();
     const {
         services, addOns, clients, allBookings, allInvoices, allProjects, allPayments,
-        testimonials, portfolioItems, portfolioCategories, carouselVideos, contactMessages,
+        testimonials, portfolioItems, portfolioCategories, portfolioHidden, carouselVideos, contactMessages,
         updateBookingStatus, adminDeleteBooking, adminCreateService, adminUpdateService, adminDeleteService,
         adminCreateAddOn, adminUpdateAddOn, adminDeleteAddOn,
         adminCreatePortfolioItem, adminUpdatePortfolioItem, adminDeletePortfolioItem,
-        adminSetPortfolioCategories, adminDeletePortfolioCategory,
+        adminSetPortfolioCategories, adminSetPortfolioHidden,
         adminCreateCarouselVideo, adminUpdateCarouselVideo, adminDeleteCarouselVideo,
         adminMarkMessageRead, adminMarkMessageUnread, adminDeleteMessage, loadAdminData,
         adminUpdateTestimonial, adminDeleteTestimonial,
@@ -215,7 +215,7 @@ export function AdminDashboard({ setView }: { setView: (v: View) => void }) {
                     <TabsContent value="carousel"><CarouselTab videos={carouselVideos} onCreate={adminCreateCarouselVideo} onUpdate={adminUpdateCarouselVideo} onDelete={adminDeleteCarouselVideo} /></TabsContent>
 
                     {/* ═══════ PORTFOLIO TAB ═══════ */}
-                    <TabsContent value="portfolio"><PortfolioTab items={portfolioItems} categories={portfolioCategories} onCreate={adminCreatePortfolioItem} onUpdate={adminUpdatePortfolioItem} onDelete={adminDeletePortfolioItem} onSetCategories={adminSetPortfolioCategories} onDeleteCategory={adminDeletePortfolioCategory} /></TabsContent>
+                    <TabsContent value="portfolio"><PortfolioTab items={portfolioItems} categories={portfolioCategories} hidden={portfolioHidden} onCreate={adminCreatePortfolioItem} onUpdate={adminUpdatePortfolioItem} onDelete={adminDeletePortfolioItem} onSetCategories={adminSetPortfolioCategories} onSetHidden={adminSetPortfolioHidden} /></TabsContent>
 
                     {/* ═══════ REORDER TAB ═══════ */}
                     <TabsContent value="reorder"><PortfolioReorderTab items={portfolioItems} categories={portfolioCategories} /></TabsContent>
@@ -423,19 +423,21 @@ function CarouselTab({ videos, onCreate, onUpdate, onDelete }: {
 // ═══════════════════════════════════════════════════════════════
 // ██ PORTFOLIO TAB
 // ═══════════════════════════════════════════════════════════════
-function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCategories, onDeleteCategory }: {
+function PortfolioTab({ items, categories, hidden, onCreate, onUpdate, onDelete, onSetCategories, onSetHidden }: {
     items: PortfolioItem[];
     categories: string[];
+    hidden: PortfolioHidden;
     onCreate: (item: Omit<PortfolioItem, 'id'>) => Promise<void>;
     onUpdate: (id: string, data: Partial<PortfolioItem>) => Promise<void>;
     onDelete: (id: string) => Promise<void>;
     onSetCategories: (categories: string[]) => Promise<void>;
-    onDeleteCategory: (category: string) => Promise<void>;
+    onSetHidden: (hidden: PortfolioHidden) => Promise<void>;
 }) {
     const [showForm, setShowForm] = useState(false);
     const [editItem, setEditItem] = useState<PortfolioItem | null>(null);
     const [activeTab, setActiveTab] = useState<'items' | 'categories'>('categories');
     const [openCategory, setOpenCategory] = useState<string | null>(null);
+    const [side, setSide] = useState<'photo' | 'video'>('photo');
     const [newCategoryName, setNewCategoryName] = useState('');
     const [isAddingCategory, setIsAddingCategory] = useState(false);
     const savedScrollY = useRef(0);
@@ -536,29 +538,46 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
         }
     };
 
+    // Each side (Photos / Videos) of the public portfolio has its own category list.
+    const otherSide = side === 'photo' ? 'video' : 'photo';
+    const sideName = side === 'photo' ? 'Photos' : 'Videos';
+    const otherSideName = side === 'photo' ? 'Videos' : 'Photos';
+    const noun = side;
+    const shownCats = categories.filter(c => !hidden[side].includes(c));
+    const removedCats = categories.filter(c => hidden[side].includes(c));
+    const countOf = (cat: string) => items.filter(i => i.category === cat && !!i.videoUrl === (side === 'video')).length;
+
     const handleAddCategory = async () => {
         const trimmed = newCategoryName.trim().toLowerCase().replace(/\s+/g, '-');
         if (!trimmed) return;
-        if (categories.includes(trimmed)) { alert('Category already exists'); return; }
+        if (categories.includes(trimmed) && !hidden[side].includes(trimmed)) { alert(`"${formatLabel(trimmed)}" is already on the ${sideName} side`); return; }
         setIsAddingCategory(true);
         try {
-            await onSetCategories([...categories, trimmed]);
+            if (categories.includes(trimmed)) {
+                await onSetHidden({ ...hidden, [side]: hidden[side].filter(c => c !== trimmed) });
+            } else {
+                await onSetCategories([...categories, trimmed]);
+                // A brand-new category starts on this side only.
+                await onSetHidden({ ...hidden, [otherSide]: [...hidden[otherSide], trimmed] });
+            }
             setNewCategoryName('');
         } finally {
             setIsAddingCategory(false);
         }
     };
 
-    const handleDeleteCategory = async (cat: string) => {
-        const itemsInCategory = items.filter(i => i.category === cat);
-        if (itemsInCategory.length > 0) {
-            const confirmed = window.confirm(
-                `"${cat}" has ${itemsInCategory.length} item(s). Deleting the category won't delete the items — they'll just have no matching filter tab. Continue?`
-            );
-            if (!confirmed) return;
-        }
-        await onDeleteCategory(cat);
+    const handleRemoveFromSide = async (cat: string) => {
+        const n = countOf(cat);
+        const confirmed = window.confirm(
+            `Remove "${formatLabel(cat)}" from the ${sideName} side of your website?` +
+            (n ? ` Its ${n} ${noun}${n !== 1 ? 's' : ''} stay saved but won't show there.` : '') +
+            ` The ${otherSideName} side is not affected. You can add it back any time.`
+        );
+        if (!confirmed) return;
+        await onSetHidden({ ...hidden, [side]: [...hidden[side], cat] });
     };
+
+    const handleAddBack = (cat: string) => onSetHidden({ ...hidden, [side]: hidden[side].filter(c => c !== cat) });
 
     // Format category label nicely
     const formatLabel = (cat: string) => cat.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
@@ -623,9 +642,29 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                     </div>
                 )}
 
+                {activeTab === 'categories' && (
+                    <div className="flex gap-2 mb-6">
+                        {(['photo', 'video'] as const).map(t => (
+                            <button
+                                key={t}
+                                onClick={() => setSide(t)}
+                                className={`flex items-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm transition-all ${
+                                    side === t
+                                        ? 'bg-gradient-to-r from-[#8f5e25] to-[#cbb26a] text-white shadow-md'
+                                        : 'bg-[#cbb26a]/10 text-[#8f5e25] hover:bg-[#cbb26a]/20'
+                                }`}
+                            >
+                                {t === 'photo' ? <ImageIcon className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                                {t === 'photo' ? 'Photos' : 'Videos'}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {activeTab === 'categories' && openCategory && (
                     <PortfolioCategoryManager
                         category={openCategory}
+                        type={side}
                         items={items}
                         onBack={() => setOpenCategory(null)}
                         onCreate={onCreate}
@@ -636,9 +675,9 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
 
                 {activeTab === 'categories' && !openCategory && (
                     <div className="space-y-6">
-                        {/* Add new category */}
+                        {/* Add a category to this side */}
                         <div className="p-4 border border-[#cbb26a]/30 rounded-lg bg-[#cbb26a]/5">
-                            <p className="text-sm font-semibold mb-3 text-[#8f5e25]">Add New Category</p>
+                            <p className="text-sm font-semibold mb-3 text-[#8f5e25]">Add a Category to {sideName}</p>
                             <div className="flex gap-2">
                                 <input
                                     type="text"
@@ -657,17 +696,17 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                     Add
                                 </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-2">Spaces will be converted to hyphens (e.g. "real estate" → "real-estate")</p>
+                            <p className="text-xs text-muted-foreground mt-2">A new category only appears on the {sideName} side. Spaces become hyphens ("real estate" → "real-estate").</p>
                         </div>
 
-                        {/* Existing categories list */}
+                        {/* Categories on this side */}
                         <div className="space-y-2">
-                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Existing Categories (click one to add, delete or reorder its photos)</p>
-                            {categories.length === 0 && (
-                                <p className="text-center py-8 text-muted-foreground">No categories yet.</p>
+                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{sideName} categories on your website (click one to add, delete or reorder its {noun}s)</p>
+                            {shownCats.length === 0 && (
+                                <p className="text-center py-8 text-muted-foreground">No categories on the {sideName} side.</p>
                             )}
-                            {categories.map(cat => {
-                                const count = items.filter(i => i.category === cat).length;
+                            {shownCats.map(cat => {
+                                const count = countOf(cat);
                                 const hasMedia = count > 0;
                                 return (
                                     <div
@@ -683,10 +722,10 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                         </button>
                                         <div className="flex flex-wrap items-center gap-3">
                                             <Badge variant={hasMedia ? 'default' : 'secondary'} className="text-xs">
-                                                {count} item{count !== 1 ? 's' : ''}
+                                                {count} {noun}{count !== 1 ? 's' : ''}
                                             </Badge>
                                             {!hasMedia && (
-                                                <span className="text-xs text-amber-600 font-medium">Hidden on site</span>
+                                                <span className="text-xs text-amber-600 font-medium">Shows as an empty tab</span>
                                             )}
                                             <Button variant="outline" size="sm" onClick={() => setOpenCategory(cat)}>
                                                 Open<ChevronRight className="w-4 h-4 ml-1" />
@@ -694,7 +733,8 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                onClick={() => handleDeleteCategory(cat)}
+                                                title={`Remove from ${sideName}`}
+                                                onClick={() => handleRemoveFromSide(cat)}
                                                 className="text-red-500 hover:text-red-600 hover:bg-red-50"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -704,8 +744,22 @@ function PortfolioTab({ items, categories, onCreate, onUpdate, onDelete, onSetCa
                                 );
                             })}
                         </div>
+
+                        {/* Categories taken off this side, with a way back */}
+                        {removedCats.length > 0 && (
+                            <div className="space-y-2">
+                                <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Not on the {sideName} side</p>
+                                <div className="flex flex-wrap gap-2">
+                                    {removedCats.map(cat => (
+                                        <Button key={cat} variant="outline" size="sm" onClick={() => handleAddBack(cat)}>
+                                            <Plus className="w-3 h-3 mr-1" />{formatLabel(cat)}
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                         <p className="text-xs text-muted-foreground italic">
-                            ⚠ Categories with 0 items are automatically hidden in the public portfolio filter tabs.
+                            Removing a category here only takes it off the {sideName} side of your website. Nothing is deleted, and the {otherSideName} side is not affected.
                         </p>
                     </div>
                 )}

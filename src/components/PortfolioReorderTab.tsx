@@ -498,6 +498,7 @@ const nextSortOrder = (list: PortfolioItem[]) =>
 
 export function PortfolioCategoryManager({
     category,
+    type,
     items,
     onBack,
     onCreate,
@@ -505,6 +506,7 @@ export function PortfolioCategoryManager({
     onAddVideo,
 }: {
     category: string;
+    type: 'photo' | 'video';
     items: PortfolioItem[];
     onBack: () => void;
     onCreate: (item: Omit<PortfolioItem, 'id'>) => Promise<void>;
@@ -596,21 +598,23 @@ export function PortfolioCategoryManager({
                             </span>
                         )}
                         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={handleAddPhotos} />
-                        <Button onClick={() => fileRef.current?.click()} disabled={!!uploadMsg} className="btn-gold text-white">
-                            <Plus className="w-4 h-4 mr-1" />Add Photos
-                        </Button>
-                        <Button variant="outline" onClick={() => onAddVideo(nextSortOrder(videos))} disabled={!!uploadMsg}>
-                            <Video className="w-4 h-4 mr-1" />Add Video
-                        </Button>
+                        {type === 'photo' ? (
+                            <Button onClick={() => fileRef.current?.click()} disabled={!!uploadMsg} className="btn-gold text-white">
+                                <Plus className="w-4 h-4 mr-1" />Add Photos
+                            </Button>
+                        ) : (
+                            <Button onClick={() => onAddVideo(nextSortOrder(videos))} className="btn-gold text-white">
+                                <Plus className="w-4 h-4 mr-1" />Add Video
+                            </Button>
+                        )}
                     </div>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                    Drag a photo by its handle (top left) to move it. This order is the order on your website. New photos go to the end.
+                    Drag a {type} by its handle (top left) to move it. This order is the order on the {type === 'photo' ? 'Photos' : 'Videos'} side of your website. New {type}s go to the end.
                 </p>
-                <CategorySection label="Photos" items={photos} onReorder={handleReorder} onDelete={setPendingDelete} />
-                {videos.length > 0 && (
-                    <CategorySection label="Videos" items={videos} onReorder={handleReorder} onDelete={setPendingDelete} />
-                )}
+                {type === 'photo'
+                    ? <CategorySection label="Photos" items={photos} onReorder={handleReorder} onDelete={setPendingDelete} />
+                    : <CategorySection label="Videos" items={videos} onReorder={handleReorder} onDelete={setPendingDelete} />}
             </div>
         </>
     );

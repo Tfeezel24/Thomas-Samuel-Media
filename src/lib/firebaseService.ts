@@ -635,6 +635,15 @@ export const portfolioService = {
 const CATEGORIES_DOC = 'portfolioCategories';
 const DEFAULT_CATEGORIES = ['fashion', 'headshots-and-portraits', 'food', 'events', 'brand-video', 'travel-video', 'events-video', 'real-estate', 'bts'];
 
+// Categories left off each side (Photos / Videos) of the public portfolio, set in Admin → Portfolio.
+export type PortfolioHidden = { photo: string[]; video: string[] };
+// Used until the first save from the admin: the old hardcoded lists, plus
+// Architectural & Construction taken off Videos (requested 2026-11-30).
+const DEFAULT_HIDDEN: PortfolioHidden = {
+    photo: ['video'],
+    video: ['drone', 'portrait', 'food', 'video', 'architectural-&-construction'],
+};
+
 export const portfolioCategoriesService = {
     async getAll(): Promise<string[]> {
         // Try both camelCase and snake_case for backward compatibility
@@ -657,10 +666,23 @@ export const portfolioCategoriesService = {
         return DEFAULT_CATEGORIES;
     },
 
+    async getHidden(): Promise<PortfolioHidden> {
+        const snap = await getDoc(doc(db, 'settings', CATEGORIES_DOC));
+        const h = snap.exists() ? snap.data().hiddenOn : null;
+        return {
+            photo: Array.isArray(h?.photo) ? h.photo : DEFAULT_HIDDEN.photo,
+            video: Array.isArray(h?.video) ? h.video : DEFAULT_HIDDEN.video,
+        };
+    },
+
+    async saveHidden(hidden: PortfolioHidden): Promise<void> {
+        await setDoc(doc(db, 'settings', CATEGORIES_DOC), { hiddenOn: hidden }, { merge: true });
+    },
+
     async save(categories: string[]): Promise<void> {
-        // Save to both for safety during migration
+        // Save to both for safety during migration. merge keeps hiddenOn intact.
         await Promise.all([
-            setDoc(doc(db, 'settings', CATEGORIES_DOC), { categories }),
+            setDoc(doc(db, 'settings', CATEGORIES_DOC), { categories }, { merge: true }),
             setDoc(doc(db, 'settings', 'portfolio_categories'), { categories })
         ]);
     },
