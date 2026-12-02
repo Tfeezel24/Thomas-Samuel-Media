@@ -144,18 +144,27 @@ export const authService = {
 };
 
 // ─── SERVICES SERVICE ──────────────────────────────────────────────────────
+// Packages added 2026-04-28 keep their price only as text ("$1,250*") with basePrice 0;
+// derive the cents from that text so cards, totals, deposits and Stripe never see $0.
+function withBasePrice(s: Service): Service {
+    if (s.basePrice > 0) return s;
+    const text = String((s as any).price || s.displayPrice || "");
+    const dollars = parseFloat(text.replace(/[^0-9.]/g, ""));
+    return dollars > 0 ? { ...s, basePrice: Math.round(dollars * 100) } : s;
+}
+
 export const servicesService = {
     async getAll(): Promise<Service[]> {
         const snap = await getDocs(
             query(collection(db, "services"), orderBy("sortOrder", "asc"))
         );
-        return snap.docs.map((d) => ({ id: d.id, ...convertTimestamps(d.data()) } as Service));
+        return snap.docs.map((d) => withBasePrice({ id: d.id, ...convertTimestamps(d.data()) } as Service));
     },
 
     async getById(id: string): Promise<Service | null> {
         const snap = await getDoc(doc(db, "services", id));
         if (!snap.exists()) return null;
-        return { id: snap.id, ...convertTimestamps(snap.data()) } as Service;
+        return withBasePrice({ id: snap.id, ...convertTimestamps(snap.data()) } as Service);
     },
 
     async create(service: Omit<Service, "id">): Promise<string> {

@@ -327,6 +327,10 @@ function Navigation({ currentView, setView }: { currentView: View; setView: (v: 
 // Home Section
 function HomeSection({ setView }: { setView: (v: View) => void }) {
   const { services, portfolioItems, testimonials } = useStore();
+  // Real Estate card shows the cheapest real estate package, not whichever service sorts first.
+  const reStarter = services
+    .filter((s: Service) => (!s.tabCategory || s.tabCategory === 'real-estate') && s.basePrice > 0)
+    .sort((a: Service, b: Service) => a.basePrice - b.basePrice)[0];
   const approvedTestimonials = testimonials.filter((t: Testimonial) => t.status === 'approved' || !t.status);
   const [expandedHomeDesc, setExpandedHomeDesc] = useState<string | null>(null);
   const formatLabel = (slug: string) =>
@@ -405,8 +409,8 @@ function HomeSection({ setView }: { setView: (v: View) => void }) {
                 id: 'home-re',
                 name: 'Real Estate',
                 description: 'Cinematic photo, video, and drone packages crafted for luxury agents, builders, and developers.',
-                image: services[0]?.image || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=600&q=80',
-                price: services[0] ? formatPrice(services[0].basePrice) : 'From $299',
+                image: reStarter?.image || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=600&q=80',
+                price: reStarter ? formatPrice(reStarter.basePrice) : 'From $299',
                 tab: 'real-estate',
               },
               {
