@@ -886,12 +886,12 @@ function PortfolioSection() {
     slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   // Firestore categories as sub-filter tabs, minus the ones removed from this side in Admin → Portfolio
   const filteredSubCategories = portfolioCategories.filter(c => !portfolioHidden[mainTab].includes(c));
-  // For photo tab: pin real-estate first, portrait second, rest follows Firestore order
+  // For photo tab: these come first in this order, the rest follow Firestore order
+  const PHOTO_PINNED = ['real-estate', 'architectural-&-construction', 'portrait', 'headshots-and-portraits'];
   const availableSubCategories = mainTab === 'photo'
     ? [
-        ...filteredSubCategories.filter(c => c === 'real-estate'),
-        ...filteredSubCategories.filter(c => c === 'portrait' || c === 'headshots-and-portraits'),
-        ...filteredSubCategories.filter(c => c !== 'real-estate' && c !== 'portrait' && c !== 'headshots-and-portraits'),
+        ...PHOTO_PINNED.filter(c => filteredSubCategories.includes(c)),
+        ...filteredSubCategories.filter(c => !PHOTO_PINNED.includes(c)),
       ]
     : filteredSubCategories;
 
